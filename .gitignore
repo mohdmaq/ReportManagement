@@ -1,0 +1,17 @@
+# The problematic folder from your error
+.vs/
+
+# Ignore Visual Studio's Build/Debug artifacts
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+
+# Ignore Visual Studio User-specific files
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Ignore NuGet package directory
+packages/

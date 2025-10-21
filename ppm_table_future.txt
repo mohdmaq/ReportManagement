@@ -1,0 +1,353 @@
+Lets just discard this and what I did is created a new column as ppmSchedule in my database. I will calculate the and store the dates in the database with ";" derivated string. The ppm schedule wont be on add form or import from csv but it will calculate the installation date and other fields during save or importing and store the dates.
+ private void PopulateFormData()
+ {
+     if (existingReport == null) return;
+
+     // Populate all fields with existing data
+     dtpInstallationDate.Value = existingReport.InstallationDate;
+     txtDeviceEquipmentName.Text = existingReport.DeviceEquipmentName;
+     txtManufacturersSno.Text = existingReport.ManufacturerSno ?? "";
+     txtManufacturerName.Text = existingReport.ManufacturerName ?? "";
+     txtModel.Text = existingReport.Model ?? "";
+     txtClientName.Text = existingReport.ClientName;
+     txtClientAddress.Text = existingReport.ClientAddress ?? "";
+     txtClientContact.Text = existingReport.ClientContact ?? "";
+     dtpWarrantyEndDate.Value = existingReport.WarrantyEndDate;
+
+     // Set PPM dropdown
+     if (existingReport.Ppm.HasValue)
+     {
+         PpmHelper.SetPPMComboBoxValue(cmbPPM, existingReport.Ppm.Value);
+     }
+
+     // Update file labels if files exist
+     lblInstallationReport.Text = existingReport.FileInstallationReports != null ? "File attached" : "No file selected";
+     lblPPMReport.Text = existingReport.FilePpmreports != null ? "File attached" : "No file selected";
+     lblServiceReport.Text = existingReport.FileServiceReports != null ? "File attached" : "No file selected";
+ }
+ private void btnSave_Click(object sender, EventArgs e)
+ {
+     if (string.IsNullOrWhiteSpace(txtDeviceEquipmentName.Text))
+     {
+         MessageBox.Show("Please enter Device/Equipment Name.");
+         txtDeviceEquipmentName.Focus();
+         return;
+     }
+
+     if (string.IsNullOrWhiteSpace(txtClientName.Text))
+     {
+         MessageBox.Show("Please enter Client Name.");
+         txtClientName.Focus();
+         return;
+     }
+
+     try
+     {
+         if (isEditMode && existingReport != null)
+         {
+             // Update existing report
+             existingReport.InstallationDate = dtpInstallationDate.Value;
+             existingReport.DeviceEquipmentName = txtDeviceEquipmentName.Text;
+             existingReport.ManufacturerSno = string.IsNullOrWhiteSpace(txtManufacturersSno.Text) ? null : txtManufacturersSno.Text;
+             existingReport.ManufacturerName = string.IsNullOrWhiteSpace(txtManufacturerName.Text) ? null : txtManufacturerName.Text;
+             existingReport.Model = string.IsNullOrWhiteSpace(txtModel.Text) ? null : txtModel.Text;
+             existingReport.ClientName = txtClientName.Text;
+             existingReport.ClientAddress = string.IsNullOrWhiteSpace(txtClientAddress.Text) ? null : txtClientAddress.Text;
+             existingReport.ClientContact = string.IsNullOrWhiteSpace(txtClientContact.Text) ? null : txtClientContact.Text;
+             existingReport.WarrantyEndDate = dtpWarrantyEndDate.Value;
+             existingReport.Ppm = PpmHelper.GetPPMValueFromComboBox(cmbPPM);
+
+             // Only update files if new ones are selected
+             if (!string.IsNullOrEmpty(installationReportPath))
+                 existingReport.FileInstallationReports = ReadFileToByteArray(installationReportPath);
+             if (!string.IsNullOrEmpty(ppmReportPath))
+                 existingReport.FilePpmreports= ReadFileToByteArray(ppmReportPath);
+             if (!string.IsNullOrEmpty(serviceReportPath))
+                 existingReport.FileServiceReports = ReadFileToByteArray(serviceReportPath);
+
+             existingReport.CreatedAt = DateTime.UtcNow;
+
+             dbContext.Reports.Update(existingReport);
+         }
+         else
+         {
+             // Create new report with the current user ID
+             var newReport = new Report
+             {
+                 InstallationDate = dtpInstallationDate.Value,
+                 DeviceEquipmentName = txtDeviceEquipmentName.Text,
+                 ManufacturerSno = string.IsNullOrWhiteSpace(txtManufacturersSno.Text) ? null : txtManufacturersSno.Text,
+                 ManufacturerName = string.IsNullOrWhiteSpace(txtManufacturerName.Text) ? null : txtManufacturerName.Text,
+                 Model = string.IsNullOrWhiteSpace(txtModel.Text) ? null : txtModel.Text,
+                 ClientName = txtClientName.Text,
+                 ClientAddress = string.IsNullOrWhiteSpace(txtClientAddress.Text) ? null : txtClientAddress.Text,
+                 ClientContact = string.IsNullOrWhiteSpace(txtClientContact.Text) ? null : txtClientContact.Text,
+                 WarrantyEndDate = dtpWarrantyEndDate.Value,
+                 Ppm = PpmHelper.GetPPMValueFromComboBox(cmbPPM),
+                 FileInstallationReports = ReadFileToByteArray(installationReportPath),
+                 FilePpmreports = ReadFileToByteArray(ppmReportPath),
+                 FileServiceReports = ReadFileToByteArray(serviceReportPath),
+                 CreatedAt = DateTime.UtcNow,
+                 UserId = currentUserId // Use the stored user ID
+             };
+
+             dbContext.Reports.Add(newReport);
+         }
+
+         dbContext.SaveChanges();
+         MessageBox.Show(isEditMode ? "Report updated successfully!" : "Report saved successfully!");
+         this.DialogResult = DialogResult.OK;
+         this.Close();
+     }
+     catch (Exception ex)
+     {
+         MessageBox.Show($"Error saving report: {ex.Message}");
+     }
+ }
+the above are addForm methods and below are importfrom csv methods
+public ImportResult ImportFromCsv(string filePath, int currentUserId)
+{
+    var result = new ImportResult();
+
+    try
+    {
+        using (var dbContext = new RepoDbContext())
+        {
+            var lines = File.ReadAllLines(filePath);
+
+            if (lines.Length < 2)
+            {
+                result.Errors.Add("CSV file must contain at least a header row and one data row.");
+                result.Success = false;
+                return result;
+            }
+
+            // Validate column headers
+            var headerValidation = ValidateHeaders(lines[0]);
+            if (!headerValidation.IsValid)
+            {
+                result.Errors.AddRange(headerValidation.Errors);
+                result.Success = false;
+                return result;
+            }
+
+            // Process data rows (skip header row)
+            for (int i = 1; i < lines.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(lines[i]))
+                    continue;
+
+                try
+                {
+                    var report = ParseCsvLine(lines[i], i + 1, currentUserId);
+
+                    if (report != null)
+                    {
+                        dbContext.Reports.Add(report);
+                        result.RecordsImported++;
+                    }
+                    else
+                    {
+                        result.RecordsFailed++;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    result.RecordsFailed++;
+                    result.Warnings.Add($"Line {i + 1}: {ex.Message}");
+                }
+            }
+
+            if (result.RecordsImported > 0)
+            {
+                dbContext.SaveChanges();
+                result.Success = true;
+            }
+            else
+            {
+                result.Errors.Add("No valid records found to import.");
+                result.Success = false;
+            }
+        }
+    }
+    catch (Exception ex)
+    {
+        result.Errors.Add($"Import failed: {ex.Message}");
+        result.Success = false;
+    }
+
+    return result;
+}
+
+private Report ParseCsvLine(string csvLine, int lineNumber, int currentUserId)
+{
+    var fields = ParseCsvFields(csvLine);
+
+    if (fields.Length < 6) // Minimum required fields
+        throw new Exception("Insufficient data fields");
+
+    // Required fields validation
+    var equipmentName = fields.Length > 1 ? fields[1].Trim() : "";
+    var clientName = fields.Length > 5 ? fields[5].Trim() : "";
+
+    if (string.IsNullOrWhiteSpace(equipmentName))
+        throw new Exception("Equipment Name is required");
+    if (string.IsNullOrWhiteSpace(clientName))
+        throw new Exception("Client Name is required");
+
+    var report = new Report
+    {
+        InstallationDate = ParseDate(fields.Length > 0 ? fields[0] : null, "Installation Date"),
+        DeviceEquipmentName = equipmentName,
+        ManufacturerSno = fields.Length > 2 ? fields[2].Trim() : null,
+        ManufacturerName = fields.Length > 3 ? fields[3].Trim() : null,
+        Model = fields.Length > 4 ? fields[4].Trim() : null,
+        ClientName = clientName,
+        ClientAddress = fields.Length > 6 ? fields[6].Trim() : null,
+        ClientContact = fields.Length > 7 ? fields[7].Trim() : null,
+        WarrantyEndDate = ParseDate(fields.Length > 8 ? fields[8] : null, "Warranty End Date"),
+        Ppm = ParsePPM(fields.Length > 9 ? fields[9] : null),
+        CreatedAt = DateTime.UtcNow,
+        UserId = currentUserId
+    };
+
+    // Additional validation
+    ValidateReport(report);
+
+    return report;
+}
+
+private string[] ParseCsvFields(string csvLine)
+{
+    var fields = new List<string>();
+    var currentField = new StringBuilder();
+    bool inQuotes = false;
+
+    for (int i = 0; i < csvLine.Length; i++)
+    {
+        char c = csvLine[i];
+
+        if (c == '"')
+        {
+            inQuotes = !inQuotes;
+        }
+        else if (c == ',' && !inQuotes)
+        {
+            fields.Add(currentField.ToString());
+            currentField.Clear();
+        }
+        else
+        {
+            currentField.Append(c);
+        }
+    }
+
+    // Add the last field
+    fields.Add(currentField.ToString());
+
+    return fields.ToArray();
+}
+
+private DateTime ParseDate(string value, string fieldName)
+{
+    if (string.IsNullOrWhiteSpace(value))
+        return DateTime.MinValue;
+
+    // Try different date formats
+    if (DateTime.TryParse(value, out var parsedDate))
+        return parsedDate;
+
+    // Try specific format dd-MM-yyyy
+    if (DateTime.TryParseExact(value, "dd-MM-yyyy",
+        System.Globalization.CultureInfo.InvariantCulture,
+        System.Globalization.DateTimeStyles.None, out parsedDate))
+        return parsedDate;
+
+    throw new Exception($"Invalid date format for {fieldName}: '{value}'");
+}
+
+private int? ParsePPM(string value)
+{
+    if (string.IsNullOrWhiteSpace(value))
+        return null;
+
+    // Handle numeric values
+    if (int.TryParse(value, out int numericValue))
+    {
+        return numericValue == 1 || numericValue == 2 ? numericValue : null;
+    }
+
+    // Handle text values
+    value = value.ToLower();
+    if (value.Contains("6") || value.Contains("six"))
+        return 1;
+    if (value.Contains("12") || value.Contains("twelve"))
+        return 2;
+
+    return null;
+}
+and below is maindashboard form
+private void LoadReports()
+{
+    try
+    {
+        if (!UserSession.IsLoggedIn)
+        {
+            MessageBox.Show("User not logged in");
+            this.Close();
+            return;
+        }
+
+        // Only load reports for the current user
+        var reports = dbContext.Reports
+            .Where(r => r.UserId == UserSession.CurrentUserId)
+            .ToList();
+
+        var reportsWithStatus = reports.Select(r => new
+        {
+            r.Id,
+            r.InstallationDate,
+            r.DeviceEquipmentName,
+            r.ManufacturerSno,
+            r.ManufacturerName,
+            r.Model,
+            r.ClientName,
+            r.ClientAddress,
+            r.ClientContact,
+            WarrantyEndDate = r.WarrantyEndDate.ToString("dd-MMM-yyyy"),
+            PPM = PpmHelper.FormatPPMDatesForDisplay(r.InstallationDate, r.WarrantyEndDate, r.Ppm),
+            PPMFrequency = PpmHelper.GetPPMDisplayText(r.Ppm),
+            r.CreatedAt,
+            Status = CalculateWarrantyStatus(r.InstallationDate, r.WarrantyEndDate),
+            IsPPMDueThisMonth = PpmHelper.IsPPMDueThisMonth(r.InstallationDate, r.WarrantyEndDate, r.Ppm),
+            IsPPMOverdue = PpmHelper.IsPPMOverdue(r.InstallationDate, r.WarrantyEndDate, r.Ppm),
+            NextPPMDueDate = PpmHelper.GetNextPPMDueDate(r.InstallationDate, r.WarrantyEndDate, r.Ppm)
+        }).ToList();
+
+        dgvReports.DataSource = reportsWithStatus;
+        FormatDataGridView();
+
+        // Update form title to show current user
+        this.Text = $"Reports Dashboard - Welcome {UserSession.CurrentUsername}";
+    }
+    catch (Exception ex)
+    {
+        MessageBox.Show($"Error loading reports: {ex.Message}");
+    }
+}
+private List<Report> SearchByPPMDate(List<Report> reports)
+{
+    var selectedDate = dtpSearchDate.Value;
+    var selectedYear = selectedDate.Year;
+    var selectedMonth = selectedDate.Month;
+
+    return reports.Where(r =>
+        PpmHelper.HasPPMInMonthYear(
+            r.InstallationDate,
+            r.WarrantyEndDate,
+            r.Ppm,
+            selectedYear,
+            selectedMonth
+        )
+    ).ToList();
+}
