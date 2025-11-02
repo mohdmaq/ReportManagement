@@ -65,22 +65,6 @@ namespace ReportsManagement.ExternalServicesAPI_s
 
             return ppmDates;
         }
-
-        //Method to format PPM dates for display
-        //public static string FormatPPMDatesForDisplay(DateTime installationDate, DateTime? warrantyEndDate, int? ppmFrequency)
-        //{
-        //    if (!ppmFrequency.HasValue || !warrantyEndDate.HasValue)
-        //        return "Not Scheduled";
-
-        //    var ppmDates = CalculatePPMDates(installationDate, warrantyEndDate, ppmFrequency);
-
-        //    if (ppmDates.Count == 0)
-        //        return "No PPM Scheduled";
-
-        //    // Format dates as "dd-MMM-yyyy" and join with commas
-        //    return string.Join(", ", ppmDates.Select(d => d.ToString("dd-MMM-yyyy")));
-        //}
-
         public static string FormatPPMDatesForDisplay(
             DateTime installationDate,
             DateTime? warrantyEndDate,
@@ -184,8 +168,11 @@ namespace ReportsManagement.ExternalServicesAPI_s
 
             return ppmDates.FirstOrDefault(ppmDate => ppmDate >= currentDate);
         }
+        //
 
-
+       
+       
+    
 
     }
 

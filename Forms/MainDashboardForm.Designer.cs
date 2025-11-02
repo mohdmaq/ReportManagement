@@ -42,6 +42,7 @@
             btnRefresh = new Button();
             btnAddNew = new Button();
             dgvReports = new DataGridView();
+            btnExportCalendar = new Button();
             panelHeader.SuspendLayout();
             pnlSearch.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvReports).BeginInit();
@@ -50,6 +51,7 @@
             // panelHeader
             // 
             panelHeader.BackColor = SystemColors.ControlLight;
+            panelHeader.Controls.Add(btnExportCalendar);
             panelHeader.Controls.Add(btnImportCsv);
             panelHeader.Controls.Add(btnPrint);
             panelHeader.Controls.Add(btnLogout);
@@ -103,7 +105,7 @@
             btnLogout.TabIndex = 3;
             btnLogout.Text = "Logout";
             btnLogout.UseVisualStyleBackColor = false;
-            btnLogout.Click += btnLogout_Click; 
+            btnLogout.Click += btnLogout_Click;
             // 
             // pnlSearch
             // 
@@ -171,7 +173,7 @@
             dtpSearchDate.Font = new Font("Times New Roman", 9F, FontStyle.Regular, GraphicsUnit.Point, 0);
             dtpSearchDate.Format = DateTimePickerFormat.Custom;
             dtpSearchDate.Location = new Point(140, 15);
-            dtpSearchDate.Name = "dtpPPMSearch";
+            dtpSearchDate.Name = "dtpSearchDate";
             dtpSearchDate.ShowUpDown = true;
             dtpSearchDate.Size = new Size(200, 21);
             dtpSearchDate.TabIndex = 2;
@@ -235,6 +237,20 @@
             dgvReports.Size = new Size(1004, 496);
             dgvReports.TabIndex = 1;
             // 
+            // btnExportCalendar
+            // 
+            btnExportCalendar.BackColor = Color.FromArgb(255, 128, 255);
+            btnExportCalendar.FlatStyle = FlatStyle.Flat;
+            btnExportCalendar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnExportCalendar.ForeColor = Color.White;
+            btnExportCalendar.Location = new Point(120, 68);
+            btnExportCalendar.Name = "btnExportCalendar";
+            btnExportCalendar.Size = new Size(120, 30);
+            btnExportCalendar.TabIndex = 5;
+            btnExportCalendar.Text = "Export CSV";
+            btnExportCalendar.UseVisualStyleBackColor = false;
+            btnExportCalendar.Click += btnExportCalendar_Click;
+            // 
             // MainDashboardForm
             // 
             ClientSize = new Size(1004, 600);
@@ -264,5 +280,6 @@
         private Label lblSearchResults;
         private Button btnLogout;
         private Button btnPrint;
+        private Button btnExportCalendar;
     }
 }

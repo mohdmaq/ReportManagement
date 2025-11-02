@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using ReportsManagement.Models;
 
 namespace ReportsManagement.Data;
@@ -21,8 +22,23 @@ public partial class RepoDbContext : DbContext
     public virtual DbSet<User> Users { get; set; }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-#warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
-        => optionsBuilder.UseSqlServer("Server=localhost;Database=ReportsManagementDB;Trusted_Connection=true;TrustServerCertificate=true;");
+    {
+        // 1. Check if options are already configured (e.g., via Dependency Injection in an ASP.NET Core app)
+        if (!optionsBuilder.IsConfigured)
+        {
+            // 2. Build the configuration object
+            IConfigurationRoot configuration = new ConfigurationBuilder()
+                .SetBasePath(Directory.GetCurrentDirectory())
+                .AddJsonFile("appsettings.json") // Make sure this file is copied to the output directory
+                .Build();
+
+            // 3. Read the connection string
+            var connectionString = configuration.GetConnectionString("RepoDbContext");
+
+            // 4. Use the connection string
+            optionsBuilder.UseSqlServer(connectionString);
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

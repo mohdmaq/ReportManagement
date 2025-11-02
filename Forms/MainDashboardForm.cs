@@ -62,6 +62,9 @@ namespace ReportsManagement.Forms
                     r.ClientName,
                     r.ClientAddress,
                     r.ClientContact,
+                    r.FileInstallationReports,
+                    r.FilePpmreports,
+                    r.FileServiceReports,
                     WarrantyEndDate = r.WarrantyEndDate.ToString("dd-MMM-yyyy"),
                     PPM = PpmHelper.FormatPPMDatesForDisplay(r.InstallationDate, r.WarrantyEndDate, r.Ppm),
                     PPMFrequency = PpmHelper.GetPPMDisplayText(r.Ppm),
@@ -83,7 +86,6 @@ namespace ReportsManagement.Forms
                 MessageBox.Show($"Error loading reports: {ex.Message}");
             }
         }
-
         private void MainDashboardForm_Load(object sender, EventArgs e)
         {
             if (!UserSession.IsLoggedIn)
@@ -127,7 +129,6 @@ namespace ReportsManagement.Forms
                 return "Error Calculating";
             }
         }
-
         private void FormatDataGridView()
         {
             if (dgvReports.Columns.Count > 0)
@@ -138,16 +139,16 @@ namespace ReportsManagement.Forms
                 dgvReports.CellPainting -= dgvReports_CellPainting;
                 dgvReports.RowPrePaint -= DgvReports_RowPrePaint;
 
-
                 // Hide columns that don't need to be displayed
-                var columnsToHide = new[] { 
+                var columnsToHide = new[] {
                     "FileInstallationReports",
-                    "FilePPMReports", 
+                    "FilePpmreports",
                     "FileServiceReports",
-                    "PPMFrequency", 
-                    "IsPPMDueThisMonth", 
-                    "IsPPMOverdue", 
-                    "NextPPMDueDate"};
+                    "PPMFrequency",
+                    "IsPPMDueThisMonth",
+                    "IsPPMOverdue",
+                    "NextPPMDueDate"
+                };
 
                 foreach (var columnName in columnsToHide)
                 {
@@ -159,7 +160,7 @@ namespace ReportsManagement.Forms
                 if (dgvReports.Columns["Id"] != null)
                     dgvReports.Columns["Id"].Visible = false;
 
-                if (dgvReports.Columns["CreatedAt"]  != null)
+                if (dgvReports.Columns["CreatedAt"] != null)
                     dgvReports.Columns["CreatedAt"].Visible = false;
 
 
@@ -198,7 +199,7 @@ namespace ReportsManagement.Forms
                     dgvReports.Columns["WarrantyEndDate"].HeaderText = "Warranty End Date";
 
                 if (dgvReports.Columns.Contains("PPM"))
-                    dgvReports.Columns["PPM"].HeaderText = "PPM Schedule"; // Updated header
+                    dgvReports.Columns["PPM"].HeaderText = "PPM Schedule";
 
                 if (dgvReports.Columns.Contains("CreatedAt"))
                 {
@@ -212,6 +213,39 @@ namespace ReportsManagement.Forms
                 {
                     dgvReports.Columns["Status"].HeaderText = "Warranty Status";
                     dgvReports.CellFormatting += DgvReports_CellFormatting;
+                }
+
+                if (!dgvReports.Columns.Contains("ViewInstallation"))
+                {
+                    var btn = new DataGridViewButtonColumn();
+                    btn.Name = "ViewInstallation";
+                    btn.HeaderText = "Installation Report";
+                    btn.Text = "View";
+                    btn.UseColumnTextForButtonValue = true; // Keep this as true
+                    btn.Width = 120;
+                    dgvReports.Columns.Add(btn);
+                }
+
+                if (!dgvReports.Columns.Contains("ViewPPM"))
+                {
+                    var btn = new DataGridViewButtonColumn();
+                    btn.Name = "ViewPPM";
+                    btn.HeaderText = "PPM Report";
+                    btn.Text = "View";
+                    btn.UseColumnTextForButtonValue = true; // Keep this as true
+                    btn.Width = 120;
+                    dgvReports.Columns.Add(btn);
+                }
+
+                if (!dgvReports.Columns.Contains("ViewService"))
+                {
+                    var btn = new DataGridViewButtonColumn();
+                    btn.Name = "ViewService";
+                    btn.HeaderText = "Service Report";
+                    btn.Text = "View";
+                    btn.UseColumnTextForButtonValue = true; // Keep this as true
+                    btn.Width = 120;
+                    dgvReports.Columns.Add(btn);
                 }
 
                 if (!dgvReports.Columns.Contains("Edit"))
@@ -262,8 +296,25 @@ namespace ReportsManagement.Forms
                 dgvReports.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
                 dgvReports.MultiSelect = false;
 
-                dgvReports.Columns["Edit"].DisplayIndex = dgvReports.Columns.Count - 2;
-                dgvReports.Columns["Delete"].DisplayIndex = dgvReports.Columns.Count - 1;
+                // SET THE COLUMN ORDER - Put file columns together, then Edit and Delete at the end
+                int displayIndex = 0;
+
+                // First, show all your data columns in their natural order
+                // Then group the file report columns together
+                if (dgvReports.Columns.Contains("ViewInstallation"))
+                    dgvReports.Columns["ViewInstallation"].DisplayIndex = dgvReports.Columns.Count - 5;
+
+                if (dgvReports.Columns.Contains("ViewPPM"))
+                    dgvReports.Columns["ViewPPM"].DisplayIndex = dgvReports.Columns.Count - 4;
+
+                if (dgvReports.Columns.Contains("ViewService"))
+                    dgvReports.Columns["ViewService"].DisplayIndex = dgvReports.Columns.Count - 3;
+
+                if (dgvReports.Columns.Contains("Edit"))
+                    dgvReports.Columns["Edit"].DisplayIndex = dgvReports.Columns.Count - 2;
+
+                if (dgvReports.Columns.Contains("Delete"))
+                    dgvReports.Columns["Delete"].DisplayIndex = dgvReports.Columns.Count - 1;
 
                 // Enable word wrap for PPM column to handle multiple dates
                 if (dgvReports.Columns.Contains("PPM"))
@@ -319,9 +370,63 @@ namespace ReportsManagement.Forms
                 }
             }
         }
+        //private void DgvReports_CellContentClick(object sender, DataGridViewCellEventArgs e)
+        //{
+        //    if (e.RowIndex < 0) return; // Header row clicked
+
+        //    var columnName = dgvReports.Columns[e.ColumnIndex].Name;
+        //    var reportId = Convert.ToInt32(dgvReports.Rows[e.RowIndex].Cells["Id"].Value);
+
+        //    var report = dbContext.Reports.FirstOrDefault(r => r.Id == reportId);
+        //    if (report == null)
+        //    {
+        //        MessageBox.Show("Report not found in database.");
+        //        return;
+        //    }
+
+        //    if (columnName == "Edit")
+        //    {
+        //        EditReport(reportId);
+        //    }
+        //    else if (columnName == "Delete")
+        //    {
+        //        DeleteReport(reportId);
+        //    }
+
+        //    byte[]? fileData = null;
+
+        //    switch (columnName)
+        //    {
+        //        case "Installation Report":
+        //            fileData = report.FileInstallationReports;
+        //            break;
+        //        case "PPM Report":
+        //            fileData = report.FilePpmreports;
+        //            break;
+        //        case "Service Report":
+        //            fileData = report.FileServiceReports;
+        //            break;
+        //    }
+
+        //    if (fileData != null)
+        //    {
+        //        string tempFilePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.pdf");
+        //        File.WriteAllBytes(tempFilePath, fileData);
+        //        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(tempFilePath)
+        //        {
+        //            UseShellExecute = true // will open with default PDF viewer
+        //        });
+        //    }
+        //    else
+        //    {
+        //        MessageBox.Show("No report file attached for this record.");
+        //    }
+
+        //}
+
         private void DgvReports_CellContentClick(object sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0) return; // Header row clicked
+            if (e.RowIndex < 0) return;
 
             var columnName = dgvReports.Columns[e.ColumnIndex].Name;
             var reportId = Convert.ToInt32(dgvReports.Rows[e.RowIndex].Cells["Id"].Value);
@@ -329,30 +434,186 @@ namespace ReportsManagement.Forms
             if (columnName == "Edit")
             {
                 EditReport(reportId);
+                return;
             }
             else if (columnName == "Delete")
             {
                 DeleteReport(reportId);
+                return;
+            }
+
+            byte[]? fileData = null;
+            string reportType = string.Empty;
+
+            // Match the ACTUAL column names - note "ViewInstallation" has a typo
+            switch (columnName)
+            {
+                case "ViewInstallation": // This matches your button column name (with typo)
+                    fileData = dgvReports.Rows[e.RowIndex].Cells["FileInstallationReports"].Value as byte[];
+                    reportType = "Installation";
+                    break;
+                case "ViewPPM":
+                    fileData = dgvReports.Rows[e.RowIndex].Cells["FilePpmreports"].Value as byte[];
+                    reportType = "PPM";
+                    break;
+                case "ViewService":
+                    fileData = dgvReports.Rows[e.RowIndex].Cells["FileServiceReports"].Value as byte[];
+                    reportType = "Service";
+                    break;
+            }
+
+            if (fileData != null && fileData.Length > 0)
+            {
+                try
+                {
+                    string fileName = $"{reportType}_Report_{reportId}_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+                    string tempFilePath = Path.Combine(Path.GetTempPath(), fileName);
+
+                    File.WriteAllBytes(tempFilePath, fileData);
+
+                    var psi = new ProcessStartInfo
+                    {
+                        FileName = tempFilePath,
+                        UseShellExecute = true
+                    };
+                    Process.Start(psi);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Error opening file: {ex.Message}", "Error",
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+            else
+            {
+                MessageBox.Show("No report file attached for this record.", "No File",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
+        //private void dgvReports_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
+        //{
+        //    if (e.RowIndex < 0) return; // ignore header row
+
+        //    // Custom style for Edit button
+        //    if (e.ColumnIndex >= 0 && dgvReports.Columns[e.ColumnIndex].Name == "Edit" && e.RowIndex >= 0)
+        //    {
+        //        e.Paint(e.CellBounds, DataGridViewPaintParts.All);
+
+        //        // Draw custom rectangle button
+        //        Rectangle rect = e.CellBounds;
+        //        rect.Inflate(-4, -4); // padding inside
+
+        //        using (Brush b = new SolidBrush(Color.DodgerBlue))
+        //        {
+        //            e.Graphics.FillRectangle(b, rect);
+        //        }
+
+        //        TextRenderer.DrawText(
+        //            e.Graphics,
+        //            "Edit",
+        //            new Font("Times New Roman", 9, FontStyle.Bold),
+        //            rect,
+        //            Color.White,
+        //            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
+        //        );
+
+        //        e.Handled = true;
+        //    }
+
+        //    // Custom style for Delete button
+        //    if (e.ColumnIndex >= 0 && dgvReports.Columns[e.ColumnIndex].Name == "Delete" && e.RowIndex >= 0)
+        //    {
+        //        e.Paint(e.CellBounds, DataGridViewPaintParts.All);
+
+        //        Rectangle rect = e.CellBounds;
+        //        rect.Inflate(-4, -4);
+
+        //        using (Brush b = new SolidBrush(Color.Crimson))
+        //        {
+        //            e.Graphics.FillRectangle(b, rect);
+        //        }
+
+        //        TextRenderer.DrawText(
+        //            e.Graphics,
+        //            "Delete",
+        //            new Font("Times New Roman", 9, FontStyle.Bold),
+        //            rect,
+        //            Color.White,
+        //            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
+        //        );
+
+        //        e.Handled = true;
+        //    }
+        //}
         private void dgvReports_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
         {
             if (e.RowIndex < 0) return; // ignore header row
+            if (e.ColumnIndex < 0) return; // ignore row header
+            if (e.RowIndex >= dgvReports.Rows.Count) return; // safety check
+            if (dgvReports.Rows[e.RowIndex].IsNewRow) return; // ignore new row placeholder
+
+            var columnName = dgvReports.Columns[e.ColumnIndex].Name;
+
+            // Handle file button columns - show only if file exists
+            if (columnName == "ViewInstallation" || columnName == "ViewPPM" || columnName == "ViewService")
+            {
+                bool hasFile = false;
+
+                // Check if this row has a file for this button column
+                switch (columnName)
+                {
+                    case "ViewInstallation":
+                        hasFile = HasFileInRow(e.RowIndex, "FileInstallationReports");
+                        break;
+                    case "ViewPPM":
+                        hasFile = HasFileInRow(e.RowIndex, "FilePpmreports");
+                        break;
+                    case "ViewService":
+                        hasFile = HasFileInRow(e.RowIndex, "FileServiceReports");
+                        break;
+                }
+
+                if (!hasFile)
+                {
+                    // Paint empty cell (no button) for rows without files
+                    e.Paint(e.CellBounds, DataGridViewPaintParts.Background);
+                    e.Handled = true;
+                    return;
+                }
+                else
+                {
+                    // Paint the View button with custom style
+                    e.Paint(e.CellBounds, DataGridViewPaintParts.Background);
+                    Rectangle rect = e.CellBounds;
+                    rect.Inflate(-4, -4);
+                    using (Brush b = new SolidBrush(Color.Green))
+                    {
+                        e.Graphics.FillRectangle(b, rect);
+                    }
+                    TextRenderer.DrawText(
+                        e.Graphics,
+                        "View",
+                        new Font("Times New Roman", 9, FontStyle.Bold),
+                        rect,
+                        Color.White,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
+                    );
+                    e.Handled = true;
+                    return;
+                }
+            }
 
             // Custom style for Edit button
-            if (e.ColumnIndex >= 0 && dgvReports.Columns[e.ColumnIndex].Name == "Edit" && e.RowIndex >= 0)
+            if (columnName == "Edit")
             {
-                e.Paint(e.CellBounds, DataGridViewPaintParts.All);
-
+                e.Paint(e.CellBounds, DataGridViewPaintParts.Background);
                 // Draw custom rectangle button
                 Rectangle rect = e.CellBounds;
                 rect.Inflate(-4, -4); // padding inside
-
                 using (Brush b = new SolidBrush(Color.DodgerBlue))
                 {
                     e.Graphics.FillRectangle(b, rect);
                 }
-
                 TextRenderer.DrawText(
                     e.Graphics,
                     "Edit",
@@ -361,23 +622,19 @@ namespace ReportsManagement.Forms
                     Color.White,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
                 );
-
                 e.Handled = true;
             }
 
             // Custom style for Delete button
-            if (e.ColumnIndex >= 0 && dgvReports.Columns[e.ColumnIndex].Name == "Delete" && e.RowIndex >= 0)
+            if (columnName == "Delete")
             {
-                e.Paint(e.CellBounds, DataGridViewPaintParts.All);
-
+                e.Paint(e.CellBounds, DataGridViewPaintParts.Background);
                 Rectangle rect = e.CellBounds;
                 rect.Inflate(-4, -4);
-
                 using (Brush b = new SolidBrush(Color.Crimson))
                 {
                     e.Graphics.FillRectangle(b, rect);
                 }
-
                 TextRenderer.DrawText(
                     e.Graphics,
                     "Delete",
@@ -386,8 +643,36 @@ namespace ReportsManagement.Forms
                     Color.White,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
                 );
-
                 e.Handled = true;
+            }
+        }
+
+        // Helper method to check if a specific row has file data
+        private bool HasFileInRow(int rowIndex, string columnName)
+        {
+            try
+            {
+                if (rowIndex < 0 || rowIndex >= dgvReports.Rows.Count)
+                    return false;
+
+                if (dgvReports.Rows[rowIndex].IsNewRow)
+                    return false;
+
+                if (!dgvReports.Columns.Contains(columnName))
+                    return false;
+
+                var cellValue = dgvReports.Rows[rowIndex].Cells[columnName].Value;
+                if (cellValue != null && cellValue != DBNull.Value)
+                {
+                    byte[] fileData = cellValue as byte[];
+                    return fileData != null && fileData.Length > 0;
+                }
+
+                return false;
+            }
+            catch
+            {
+                return false; // Return false if any error occurs
             }
         }
         private void DgvReports_RowPrePaint(object sender, DataGridViewRowPrePaintEventArgs e)
@@ -606,7 +891,6 @@ namespace ReportsManagement.Forms
             // Add it to the same parent container as txtSearch (probably a panel or the form)
             txtSearch.Parent.Controls.Add(cmbWarrantyStatus);
         }
-
         private void CmbSearchType_SelectedIndexChanged(object sender, EventArgs e)
         {
             string selectedType = cmbSearchType.SelectedItem.ToString();
@@ -637,7 +921,6 @@ namespace ReportsManagement.Forms
                 txtSearch.Focus();
             }
         }
-
         private void BtnSearch_Click(object sender, EventArgs e)
         {
             try
@@ -698,7 +981,7 @@ namespace ReportsManagement.Forms
             cmbSearchType.SelectedIndex = 0;
             cmbWarrantyStatus.SelectedIndex = -1;
             LoadReports(); // Reload all reports
-            //lblSearchResults.Text = "Showing all records";
+            lblSearchResults.Text = "Showing all records";
         }
         private List<Report> SearchByManufacturerSno(List<Report> reports)
         {
@@ -721,22 +1004,6 @@ namespace ReportsManagement.Forms
                 r.ClientName.ToLower().Contains(searchTerm)
             ).ToList();
         }
-        //private List<Report> SearchByPPMDate(List<Report> reports)
-        //{
-        //    var selectedDate = dtpSearchDate.Value;
-        //    var selectedYear = selectedDate.Year;
-        //    var selectedMonth = selectedDate.Month;
-
-        //    return reports.Where(r =>
-        //        PpmHelper.HasPPMInMonthYear(
-        //            r.InstallationDate,
-        //            r.WarrantyEndDate,
-        //            r.Ppm,
-        //            selectedYear,
-        //            selectedMonth
-        //        )
-        //    ).ToList();
-        //}
         private List<Report> SearchByPPMDate(List<Report> reports)
         {
             var selectedDate = dtpSearchDate.Value;
@@ -827,6 +1094,9 @@ namespace ReportsManagement.Forms
                 r.ClientAddress,
                 r.ClientContact,
                 //r.WarrantyDuration,
+                r.FileInstallationReports,
+                r.FilePpmreports,
+                r.FileServiceReports,
                 WarrantyEndDate = r.WarrantyEndDate.ToString("dd-MMM-yyyy"),
                 //PPM = PpmHelper.FormatPPMDatesForDisplay(r.InstallationDate, r.WarrantyEndDate, r.Ppm),
                 PPM = PpmHelper.FormatPPMDatesForDisplay(r.InstallationDate, r.WarrantyEndDate, r.Ppm, SelectedPPMFilterYear, SelectedPPMFilterMonth),
@@ -876,14 +1146,35 @@ namespace ReportsManagement.Forms
         {
             LoadReports();
         }
+        private void btnPrintPreview_Click(object sender, EventArgs e)
+        {
+            // Reset the row index
+            currentRowIndex = 0;
+
+            // Create a new PrintDocument instance
+            printDocument = new PrintDocument();
+            SetupPrinting(); // Attach event handlers
+
+            // Create print preview
+            PrintPreviewDialog preview = new PrintPreviewDialog();
+            preview.Document = printDocument;
+            preview.ShowDialog();
+        }
         private void btnPrint_Click(object sender, EventArgs e)
         {
+            // Reset the row index
+            currentRowIndex = 0;
+
+            // Create a new PrintDocument instance
+            printDocument = new PrintDocument();
+            SetupPrinting(); // Attach event handlers
+
+            // Show print dialog
             PrintDialog printDialog = new PrintDialog();
             printDialog.Document = printDocument;
 
             if (printDialog.ShowDialog() == DialogResult.OK)
             {
-                currentRowIndex = 0; // reset before printing
                 printDocument.Print();
             }
         }
@@ -894,14 +1185,110 @@ namespace ReportsManagement.Forms
         }
         //
 
+        //
         //Print Methods
+        //private void SetupPrinting()
+        //{
+        //    printDocument.BeginPrint += PrintDocument_BeginPrint;
+        //    printDocument.PrintPage += PrintDocument_PrintPage;
+
+        //    // ✅ Force landscape mode
+        //    printDocument.DefaultPageSettings.Landscape = true;
+        //}
+        //private void PrintDocument_BeginPrint(object sender, PrintEventArgs e)
+        //{
+        //    currentRowIndex = 0;
+        //}
+        //private void PrintDocument_PrintPage(object sender, PrintPageEventArgs e)
+        //{
+        //    int leftMargin = e.MarginBounds.Left;
+        //    int topMargin = e.MarginBounds.Top;
+        //    int rowHeight = 40;
+        //    int columnWidth = 170;
+        //    int yPosition = topMargin;
+        //    Font headerFont = new Font("Segoe UI", 9, FontStyle.Bold);
+        //    Font cellFont = new Font("Segoe UI", 9);
+        //    e.Graphics.DrawString("PPM Report Summary", new Font("Segoe UI", 12, FontStyle.Bold),
+        //             Brushes.Black, leftMargin, topMargin - 40);
+
+        //    string[] columnsToPrint = { "InstallationDate", "ManufacturerSno", "Model", "ClientName", "PPM" };
+
+        //    // Draw Columns
+        //    int xPosition = leftMargin;
+        //    foreach (DataGridViewColumn col in dgvReports.Columns)
+        //    {
+        //        if (columnsToPrint.Contains(col.Name))
+        //        {
+        //            e.Graphics.DrawRectangle(Pens.Black, xPosition, yPosition, columnWidth, rowHeight);
+        //            e.Graphics.DrawString(col.HeaderText, headerFont, Brushes.Black, xPosition + 5, yPosition + 5);
+        //            xPosition += columnWidth;
+        //        }
+        //    }
+
+        //    yPosition += rowHeight;
+
+        //    // Draw rows
+        //    while (currentRowIndex < dgvReports.Rows.Count)
+        //    {
+        //        DataGridViewRow row = dgvReports.Rows[currentRowIndex];
+        //        xPosition = leftMargin;
+
+        //        foreach (DataGridViewColumn col in dgvReports.Columns)
+        //        {
+        //            if (columnsToPrint.Contains(col.Name))
+        //            {
+        //                string value = FormatCellValue(row.Cells[col.Index].Value, col.Name);
+
+        //                e.Graphics.DrawRectangle(Pens.Black, xPosition, yPosition, columnWidth, rowHeight);
+        //                e.Graphics.DrawString(value, cellFont, Brushes.Black, xPosition + 5, yPosition + 5);
+        //                xPosition += columnWidth;
+        //            }
+        //        }
+
+        //        yPosition += rowHeight;
+        //        currentRowIndex++;
+
+        //        // Page break check
+        //        if (yPosition + rowHeight > e.MarginBounds.Bottom)
+        //        {
+        //            e.HasMorePages = true;
+        //            return;
+        //        }
+        //    }
+
+        //    e.HasMorePages = false;
+        //}
+        //private string FormatCellValue(object cellValue, string columnName)
+        //{
+        //    if (cellValue == null) return string.Empty;
+
+        //    if (columnName == "InstallationDate")
+        //    {
+        //        DateTime dateValue;
+        //        if (DateTime.TryParse(cellValue.ToString(), out dateValue))
+        //        {
+        //            //return dateValue.ToShortDateString(); // Shows date in short format (e.g., "1/15/2024")
+        //            // Alternative formats:
+        //            // return dateValue.ToString("d"); // Short date pattern
+        //            // return dateValue.ToString("MM/dd/yyyy"); // Specific format
+        //            return dateValue.ToString("dd/MMMM/yyyy"); // Day first format
+        //        }
+        //    }
+
+        //    return cellValue.ToString();
+        //}
+        //
+
+        //Print Methods - Improved
         private void SetupPrinting()
         {
             printDocument.BeginPrint += PrintDocument_BeginPrint;
             printDocument.PrintPage += PrintDocument_PrintPage;
-
             // ✅ Force landscape mode
             printDocument.DefaultPageSettings.Landscape = true;
+
+            // ✅ Set narrower margins (in hundredths of an inch)
+            printDocument.DefaultPageSettings.Margins = new System.Drawing.Printing.Margins(30, 30, 30, 30);
         }
         private void PrintDocument_BeginPrint(object sender, PrintEventArgs e)
         {
@@ -909,59 +1296,91 @@ namespace ReportsManagement.Forms
         }
         private void PrintDocument_PrintPage(object sender, PrintPageEventArgs e)
         {
+            // ✅ Reduced margins
             int leftMargin = e.MarginBounds.Left;
             int topMargin = e.MarginBounds.Top;
+            int bottomMargin = e.MarginBounds.Bottom;
+
             int rowHeight = 40;
-            int columnWidth = 170;
             int yPosition = topMargin;
+
             Font headerFont = new Font("Segoe UI", 9, FontStyle.Bold);
             Font cellFont = new Font("Segoe UI", 9);
+
+            // ✅ Draw title with proper spacing
             e.Graphics.DrawString("PPM Report Summary", new Font("Segoe UI", 12, FontStyle.Bold),
-                     Brushes.Black, leftMargin, topMargin - 40);
+                     Brushes.Black, leftMargin, topMargin);
+
+            yPosition += 50; // Space after title
+
+            // ✅ Define individual column widths
+            Dictionary<string, int> columnWidths = new Dictionary<string, int>
+            {
+                { "InstallationDate", 120 },
+                { "ManufacturerSno", 200 },
+                { "Model", 150 },
+                { "ClientName", 250 },
+                { "PPM", 120 }
+            };
 
             string[] columnsToPrint = { "InstallationDate", "ManufacturerSno", "Model", "ClientName", "PPM" };
 
-            // Draw Columns
-            int xPosition = leftMargin;
-            foreach (DataGridViewColumn col in dgvReports.Columns)
+            // ✅ Draw column headers only on first page or when starting new page
+            if (currentRowIndex == 0 || yPosition == topMargin + 50)
             {
-                if (columnsToPrint.Contains(col.Name))
+                int xPosition = leftMargin;
+                foreach (DataGridViewColumn col in dgvReports.Columns)
                 {
-                    e.Graphics.DrawRectangle(Pens.Black, xPosition, yPosition, columnWidth, rowHeight);
-                    e.Graphics.DrawString(col.HeaderText, headerFont, Brushes.Black, xPosition + 5, yPosition + 5);
-                    xPosition += columnWidth;
+                    if (columnsToPrint.Contains(col.Name))
+                    {
+                        int colWidth = columnWidths[col.Name];
+                        e.Graphics.DrawRectangle(Pens.Black, xPosition, yPosition, colWidth, rowHeight);
+                        e.Graphics.DrawString(col.HeaderText, headerFont, Brushes.Black, xPosition + 5, yPosition + 5);
+                        xPosition += colWidth;
+                    }
                 }
+                yPosition += rowHeight;
             }
 
-            yPosition += rowHeight;
-
-            // Draw rows
+            // ✅ Draw rows with proper pagination
             while (currentRowIndex < dgvReports.Rows.Count)
             {
+                // ✅ Check if there's enough space for the next row BEFORE drawing
+                if (yPosition + rowHeight > bottomMargin)
+                {
+                    e.HasMorePages = true;
+                    return;
+                }
+
                 DataGridViewRow row = dgvReports.Rows[currentRowIndex];
-                xPosition = leftMargin;
+                int xPosition = leftMargin;
 
                 foreach (DataGridViewColumn col in dgvReports.Columns)
                 {
                     if (columnsToPrint.Contains(col.Name))
                     {
+                        int colWidth = columnWidths[col.Name];
                         string value = FormatCellValue(row.Cells[col.Index].Value, col.Name);
 
-                        e.Graphics.DrawRectangle(Pens.Black, xPosition, yPosition, columnWidth, rowHeight);
-                        e.Graphics.DrawString(value, cellFont, Brushes.Black, xPosition + 5, yPosition + 5);
-                        xPosition += columnWidth;
+                        // ✅ Draw cell rectangle
+                        e.Graphics.DrawRectangle(Pens.Black, xPosition, yPosition, colWidth, rowHeight);
+
+                        // ✅ Draw text with word wrapping if needed
+                        RectangleF textRect = new RectangleF(xPosition + 5, yPosition + 5, colWidth - 10, rowHeight - 10);
+                        StringFormat format = new StringFormat
+                        {
+                            Alignment = StringAlignment.Near,
+                            LineAlignment = StringAlignment.Near,
+                            Trimming = StringTrimming.EllipsisCharacter
+                        };
+
+                        e.Graphics.DrawString(value, cellFont, Brushes.Black, textRect, format);
+                        xPosition += colWidth;
                     }
                 }
 
                 yPosition += rowHeight;
                 currentRowIndex++;
-
-                // Page break check
-                if (yPosition + rowHeight > e.MarginBounds.Bottom)
-                {
-                    e.HasMorePages = true;
-                    return;
-                }
             }
 
             e.HasMorePages = false;
@@ -975,15 +1394,150 @@ namespace ReportsManagement.Forms
                 DateTime dateValue;
                 if (DateTime.TryParse(cellValue.ToString(), out dateValue))
                 {
-                    //return dateValue.ToShortDateString(); // Shows date in short format (e.g., "1/15/2024")
-                    // Alternative formats:
-                    // return dateValue.ToString("d"); // Short date pattern
-                    // return dateValue.ToString("MM/dd/yyyy"); // Specific format
-                    return dateValue.ToString("dd/MMMM/yyyy"); // Day first format
+                    return dateValue.ToString("dd/MM/yyyy"); // Day first format
                 }
             }
 
             return cellValue.ToString();
+        }
+        //
+
+        //Export To CSV for google calendar
+        private void btnExportCalendar_Click(object sender, EventArgs e)
+        {
+            if (!UserSession.IsLoggedIn)
+            {
+                MessageBox.Show("Please log in to export data.");
+                return;
+            }
+
+            try
+            {
+                // Get current data source (could be filtered or all reports)
+                var dataSource = dgvReports.DataSource;
+                if (dataSource == null)
+                {
+                    MessageBox.Show("No data to export.");
+                    return;
+                }
+
+                // Get the actual reports based on current view
+                List<Report> reportsToExport = GetCurrentReports();
+
+                if (reportsToExport.Count == 0)
+                {
+                    MessageBox.Show("No records to export.");
+                    return;
+                }
+
+                // Ask user if they want to export ALL PPM dates or just filtered ones
+                var result = MessageBox.Show(
+                    "Do you want to export ALL PPM dates for these devices?\n\n" +
+                    "Yes - Export ALL scheduled PPM dates\n" +
+                    "No - Export only dates matching current search filter",
+                    "Export Options",
+                    MessageBoxButtons.YesNoCancel,
+                    MessageBoxIcon.Question);
+
+                if (result == DialogResult.Cancel)
+                    return;
+
+                bool exportAllDates = (result == DialogResult.Yes);
+
+                // Create save file dialog
+                using (var saveDialog = new SaveFileDialog())
+                {
+                    saveDialog.Filter = "CSV Files (*.csv)|*.csv";
+                    saveDialog.Title = "Export to Google Calendar";
+                    saveDialog.FileName = $"PPM_Calendar_Export_{DateTime.Now:yyyyMMdd_HHmmss}.csv";
+
+                    if (saveDialog.ShowDialog() == DialogResult.OK)
+                    {
+                        int totalEvents = ExportToGoogleCalendarFormat(reportsToExport, saveDialog.FileName, exportAllDates);
+                        MessageBox.Show($"Successfully exported {totalEvents} calendar events for {reportsToExport.Count} devices!");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error exporting data: {ex.Message}");
+            }
+        }
+        private List<Report> GetCurrentReports()
+        {
+            // If we have filtered results, get them from the current DataGridView data source
+            var dataSource = dgvReports.DataSource;
+
+            if (dataSource is IEnumerable<object> currentData)
+            {
+                // Extract the original Report objects from the anonymous type used in DisplayFilteredReports
+                var reportIds = new List<int>();
+
+                foreach (var item in currentData)
+                {
+                    var idProperty = item.GetType().GetProperty("Id");
+                    if (idProperty != null)
+                    {
+                        reportIds.Add((int)idProperty.GetValue(item));
+                    }
+                }
+
+                return dbContext.Reports.Where(r => reportIds.Contains(r.Id)).ToList();
+            }
+
+            // Fallback: return all reports
+            return dbContext.Reports.ToList();
+        }
+        private int ExportToGoogleCalendarFormat(List<Report> reports, string filePath, bool exportAllDates = false)
+        {
+            int totalEvents = 0;
+
+            using (var writer = new StreamWriter(filePath))
+            {
+                // Google Calendar CSV header
+                writer.WriteLine("Subject,Start Date,Start Time,End Date,End Time,All Day Event,Description,Location,Private");
+
+                foreach (var report in reports)
+                {
+                    // Get ALL PPM dates for this device
+                    var ppmDates = PpmHelper.CalculatePPMDates(
+                        report.InstallationDate,
+                        report.WarrantyEndDate,
+                        report.Ppm
+                    );
+
+                    // If not exporting all dates, apply the current search filter
+                    if (!exportAllDates && SelectedPPMFilterYear.HasValue && SelectedPPMFilterMonth.HasValue)
+                    {
+                        ppmDates = ppmDates
+                            .Where(d => d.Year == SelectedPPMFilterYear.Value && d.Month == SelectedPPMFilterMonth.Value)
+                            .ToList();
+                    }
+
+                    // Filter out past dates (optional - you can remove this if you want historical PPM dates)
+                    ppmDates = ppmDates.Where(d => d >= DateTime.Today).ToList();
+
+                    foreach (var ppmDate in ppmDates)
+                    {
+                        // Create event details
+                        string subject = $"PPM - {report.DeviceEquipmentName}";
+                        string description = $"Manufacturer S/N: {report.ManufacturerSno}\n" +
+                                           $"Client: {report.ClientName}\n" +
+                                           $"Model: {report.Model}\n" +
+                                           //$"PPM Frequency: {PpmHelper.GetPPMDisplayText(report.Ppm)}\n" +
+                                           $"Installation Date: {report.InstallationDate:dd-MMM-yyyy}\n" +
+                                           $"Warranty End: {report.WarrantyEndDate:dd-MMM-yyyy}";
+
+                        string location = report.ClientAddress ?? string.Empty;
+
+                        // Write CSV line in Google Calendar format
+                        writer.WriteLine($"\"{subject}\",{ppmDate:yyyy-MM-dd},09:00,{ppmDate:yyyy-MM-dd},10:00,False,\"{description}\",\"{location}\",True");
+                        totalEvents++;
+                    }
+                }
+            }
+
+            return totalEvents;
         }
         //
 
@@ -997,6 +1551,5 @@ namespace ReportsManagement.Forms
                 UserSession.Logout();
             }
         }
-
     }
 }

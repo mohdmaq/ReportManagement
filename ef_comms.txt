@@ -3,3 +3,12 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile 
 
 Scaffold:
 dotnet ef dbcontext scaffold "Server=localhost;Database=ReportsManagementDB;Trusted_Connection=true;TrustServerCertificate=true;" Microsoft.EntityFrameworkCore.SqlServer --output-dir Models --context-dir Data --context RepoDbContext --force
+
+
+Dotnet Publish:
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:TrimUnusedDependencies=true -o "PublishOutput"
+
+
+dotnet publish -c Release -r win-x64 -o "PublishOutput"
+
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o "PublishOutput"
